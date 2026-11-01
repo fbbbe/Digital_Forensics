@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Digital Forensics Evidence</title>
+</head>
+
+<body>
+
+    <h1>Digital Forensics Evidence</h1>
+
+    <button id="connectWallet">
+        MetaMask 연결
+    </button>
+
+    <p>
+        Wallet:
+        <span id="walletAddress">
+            연결되지 않음
+        </span>
+    </p>
+
+    <hr>
+
+    <h2>증거 등록</h2>
+
+    <div>
+        <label for="evidenceId">
+            Evidence ID
+        </label>
+
+        <input
+            type="text"
+            id="evidenceId"
+            placeholder="E001"
+        >
+    </div>
+
+    <br>
+
+    <div>
+        <label for="evidenceFile">
+            Evidence File
+        </label>
+
+        <input
+            type="file"
+            id="evidenceFile"
+        >
+    </div>
+
+    <br>
+
+    <button id="registerEvidence">
+        증거 등록
+    </button>
+
+    <hr>
+
+    <pre id="result"></pre>
+
+    <script
+        type="module"
+        src="./app.js">
+    </script>
+
+</body>
+</html>

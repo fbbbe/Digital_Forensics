@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-bad898438c094bd3f5d04330c473a7711796043b",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.19.0"
+  },
+  "userSourceNameMap": {
+    "contracts/EvidenceRegistry.sol": "project/contracts/EvidenceRegistry.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/EvidenceRegistry.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract EvidenceRegistry {\n\n    // 하나의 증거 정보\n    struct Evidence {\n        string evidenceId;\n        string fileHash;\n        address registrant;\n        address currentCustodian;\n        uint256 registeredAt;\n        bool exists;\n    }\n\n    // 증거 인수인계 기록\n    struct TransferRecord {\n        address from;\n        address to;\n        uint256 transferredAt;\n    }\n\n    // Evidence ID => Evidence 정보\n    mapping(string => Evidence) private evidences;\n\n    // Evidence ID => 인수인계 기록 배열\n    mapping(string => TransferRecord[]) private histories;\n\n\n    // 증거 등록 이벤트\n    event EvidenceRegistered(\n        string evidenceId,\n        string fileHash,\n        address registrant,\n        uint256 registeredAt\n    );\n\n    // 증거 인수인계 이벤트\n    event EvidenceTransferred(\n        string evidenceId,\n        address from,\n        address to,\n        uint256 transferredAt\n    );\n\n\n    // 증거 등록\n    function registerEvidence(\n        string memory _evidenceId,\n        string memory _fileHash\n    ) public {\n\n        require(\n            !evidences[_evidenceId].exists,\n            \"Evidence already exists\"\n        );\n\n        evidences[_evidenceId] = Evidence({\n            evidenceId: _evidenceId,\n            fileHash: _fileHash,\n            registrant: msg.sender,\n            currentCustodian: msg.sender,\n            registeredAt: block.timestamp,\n            exists: true\n        });\n\n        emit EvidenceRegistered(\n            _evidenceId,\n            _fileHash,\n            msg.sender,\n            block.timestamp\n        );\n    }\n\n\n    // 증거 인수인계\n    function transferEvidence(\n        string memory _evidenceId,\n        address _newCustodian\n    ) public {\n\n        require(\n            evidences[_evidenceId].exists,\n            \"Evidence does not exist\"\n        );\n\n        require(\n            evidences[_evidenceId].currentCustodian == msg.sender,\n            \"Only current custodian can transfer\"\n        );\n\n        require(\n            _newCustodian != address(0),\n            \"Invalid address\"\n        );\n\n        address previousCustodian =\n            evidences[_evidenceId].currentCustodian;\n\n        histories[_evidenceId].push(\n            TransferRecord({\n                from: previousCustodian,\n                to: _newCustodian,\n                transferredAt: block.timestamp\n            })\n        );\n\n        evidences[_evidenceId].currentCustodian =\n            _newCustodian;\n\n        emit EvidenceTransferred(\n            _evidenceId,\n            previousCustodian,\n            _newCustodian,\n            block.timestamp\n        );\n    }\n\n\n    // 증거 정보 조회\n    function getEvidence(\n        string memory _evidenceId\n    ) public view returns (Evidence memory) {\n\n        require(\n            evidences[_evidenceId].exists,\n            \"Evidence does not exist\"\n        );\n\n        return evidences[_evidenceId];\n    }\n\n\n    // 인수인계 이력 조회\n    function getHistory(\n        string memory _evidenceId\n    ) public view returns (TransferRecord[] memory) {\n\n        require(\n            evidences[_evidenceId].exists,\n            \"Evidence does not exist\"\n        );\n\n        return histories[_evidenceId];\n    }\n}"
+      }
+    }
+  }
+}
