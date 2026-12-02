@@ -15,3 +15,5 @@ uvicorn app.main:app --reload
 프론트
 
 python3 -m http.server 5500  
+
+./start-dev.sh

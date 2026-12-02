@@ -1,47 +1,161 @@
 import {
     BrowserProvider,
-    Contract
+    Contract,
+    formatEther,
+    isAddress
 } from "https://cdn.jsdelivr.net/npm/ethers@6.17.0/+esm";
 
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL =
+    "http://127.0.0.1:8000";
 
 
-const CONTRACT_ABI = [
-    "function registerEvidence(string _evidenceId, string _fileHash)"
+const HARDHAT_CHAIN_ID =
+    "0x7A69"; // 31337
+
+
+const ABI = [
+    "function registerEvidence(string _evidenceId, string _fileHash)",
+    "function transferEvidence(string _evidenceId, address _newCustodian)"
 ];
 
 
 let provider = null;
 let signer = null;
+let connecting = false;
 
-
-const connectButton =
-    document.getElementById("connectWallet");
-
-const registerButton =
-    document.getElementById("registerEvidence");
-
-const walletAddress =
-    document.getElementById("walletAddress");
 
 const result =
     document.getElementById("result");
 
+const walletAddress =
+    document.getElementById(
+        "walletAddress"
+    );
 
-connectButton.addEventListener(
-    "click",
-    connectWallet
-);
-
-
-registerButton.addEventListener(
-    "click",
-    registerEvidence
-);
+const walletBalance =
+    document.getElementById(
+        "walletBalance"
+    );
 
 
+function show(message) {
+
+    if (
+        typeof message
+        === "object"
+    ) {
+        result.textContent =
+            JSON.stringify(
+                message,
+                null,
+                2
+            );
+
+        return;
+    }
+
+    result.textContent = message;
+}
+
+
+async function api(
+    url,
+    options = {}
+) {
+
+    const response =
+        await fetch(
+            url,
+            options
+        );
+
+    let body;
+
+    try {
+        body =
+            await response.json();
+    }
+    catch {
+        body = {};
+    }
+
+    if (!response.ok) {
+
+        throw new Error(
+            body.detail
+            || "요청 실패"
+        );
+    }
+
+    return body;
+}
+
+
+/*
+ * Hardhat Network 자동 전환
+ */
+async function ensureNetwork() {
+
+    try {
+
+        await window.ethereum.request({
+            method:
+                "wallet_switchEthereumChain",
+
+            params: [{
+                chainId:
+                    HARDHAT_CHAIN_ID
+            }]
+        });
+
+    }
+    catch (error) {
+
+        // MetaMask에 Network가 없는 경우
+        if (error.code === 4902) {
+
+            await window.ethereum.request({
+                method:
+                    "wallet_addEthereumChain",
+
+                params: [{
+                    chainId:
+                        HARDHAT_CHAIN_ID,
+
+                    chainName:
+                        "Hardhat Local",
+
+                    rpcUrls: [
+                        "http://127.0.0.1:8545"
+                    ],
+
+                    nativeCurrency: {
+                        name: "Ether",
+                        symbol: "ETH",
+                        decimals: 18
+                    }
+                }]
+            });
+
+        }
+        else {
+            throw error;
+        }
+    }
+}
+
+
+/*
+ * MetaMask 연결
+ */
 async function connectWallet() {
+
+    if (connecting) {
+        return;
+    }
+
+    connecting = true;
 
     try {
 
@@ -51,9 +165,16 @@ async function connectWallet() {
             );
         }
 
+        show(
+            "Hardhat Local 네트워크 연결 중..."
+        );
+
+        await ensureNetwork();
+
 
         await window.ethereum.request({
-            method: "eth_requestAccounts"
+            method:
+                "eth_requestAccounts"
         });
 
 
@@ -71,58 +192,274 @@ async function connectWallet() {
             await signer.getAddress();
 
 
-        const network =
-            await provider.getNetwork();
+        /*
+         * 현재 MetaMask 계정에
+         * Hardhat 테스트 ETH 자동 지급
+         */
+        await api(
+            `${API_URL}/dev/fund`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body: JSON.stringify({
+                    address
+                })
+            }
+        );
 
 
-        if (network.chainId !== 31337n) {
-            throw new Error(
-                "MetaMask를 Hardhat Local 네트워크로 변경하세요."
+        const balance =
+            await provider.getBalance(
+                address
             );
-        }
 
 
         walletAddress.textContent =
             address;
 
+        walletBalance.textContent =
+            `${formatEther(balance)} ETH`;
 
-        result.textContent =
-            "MetaMask 연결 성공";
 
-    } catch (error) {
+        show(
+            "MetaMask 연결 완료"
+        );
 
-        result.textContent =
-            error.message;
+    }
+    catch (error) {
 
+        console.error(error);
+
+        show(
+            `연결 오류:\n${error.message}`
+        );
+
+    }
+    finally {
+
+        connecting = false;
     }
 }
 
 
+/*
+ * Contract 객체
+ */
+async function getContract() {
+
+    if (!signer) {
+        await connectWallet();
+    }
+
+    if (!signer) {
+        throw new Error(
+            "MetaMask 연결이 필요합니다."
+        );
+    }
+
+    const config =
+        await api(
+            `${API_URL}/blockchain/config`
+        );
+
+
+    return new Contract(
+        config.contract_address,
+        ABI,
+        signer
+    );
+}
+
+
+/*
+ * 증거 등록
+ */
 async function registerEvidence() {
 
     try {
 
-        if (!signer) {
-            throw new Error(
-                "먼저 MetaMask를 연결하세요."
-            );
-        }
-
-
         const evidenceId =
             document
-                .getElementById("evidenceId")
+                .getElementById(
+                    "registerId"
+                )
                 .value
                 .trim();
 
 
-        const fileInput =
-            document
-                .getElementById("evidenceFile");
-
-
         const file =
-            fileInput.files[0];
+            document
+                .getElementById(
+                    "registerFile"
+                )
+                .files[0];
+
+
+        if (!evidenceId) {
+            throw new Error(
+                "Evidence ID를 입력하세요."
+            );
+        }
+
+        if (!file) {
+            throw new Error(
+                "증거 파일을 선택하세요."
+            );
+        }
+
+
+        show(
+            "1. 파일 저장 및 SHA-256 계산 중..."
+        );
+
+
+        const formData =
+            new FormData();
+
+        formData.append(
+            "evidence_id",
+            evidenceId
+        );
+
+        formData.append(
+            "file",
+            file
+        );
+
+
+        const uploaded =
+            await api(
+                `${API_URL}/evidence/upload`,
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+
+        show(
+            "2. MetaMask Transaction 승인 대기 중..."
+        );
+
+
+        const contract =
+            await getContract();
+
+
+        const tx =
+            await contract.registerEvidence(
+                evidenceId,
+                uploaded.sha256
+            );
+
+
+        show(
+            `Transaction 처리 중...\n${tx.hash}`
+        );
+
+
+        const receipt =
+            await tx.wait();
+
+
+        show({
+            result:
+                "증거 등록 성공",
+
+            evidence_id:
+                evidenceId,
+
+            sha256:
+                uploaded.sha256,
+
+            transaction_hash:
+                tx.hash,
+
+            block_number:
+                receipt.blockNumber
+        });
+
+    }
+    catch (error) {
+
+        console.error(error);
+
+        show(
+            `등록 실패:\n${error.message}`
+        );
+    }
+}
+
+
+/*
+ * 증거 조회
+ */
+async function queryEvidence() {
+
+    try {
+
+        const id =
+            document
+                .getElementById(
+                    "queryId"
+                )
+                .value
+                .trim();
+
+
+        if (!id) {
+            throw new Error(
+                "Evidence ID를 입력하세요."
+            );
+        }
+
+
+        const data =
+            await api(
+                `${API_URL}/blockchain/evidence/${encodeURIComponent(id)}`
+            );
+
+
+        show(data);
+
+    }
+    catch (error) {
+
+        show(
+            `조회 실패:\n${error.message}`
+        );
+    }
+}
+
+
+/*
+ * 인수인계
+ */
+async function transferEvidence() {
+
+    try {
+
+        const evidenceId =
+            document
+                .getElementById(
+                    "transferId"
+                )
+                .value
+                .trim();
+
+
+        const newCustodian =
+            document
+                .getElementById(
+                    "newCustodian"
+                )
+                .value
+                .trim();
 
 
         if (!evidenceId) {
@@ -132,21 +469,142 @@ async function registerEvidence() {
         }
 
 
-        if (!file) {
+        if (!isAddress(
+            newCustodian
+        )) {
             throw new Error(
-                "증거 파일을 선택하세요."
+                "새 담당자의 Ethereum Address가 올바르지 않습니다."
             );
         }
 
 
-        result.textContent =
-            "1. 파일 업로드 중...";
+        const contract =
+            await getContract();
 
 
-        /*
-         * 1단계
-         * FastAPI에 증거 파일 업로드
-         */
+        show(
+            "MetaMask 인수인계 Transaction 승인 대기 중..."
+        );
+
+
+        const tx =
+            await contract.transferEvidence(
+                evidenceId,
+                newCustodian
+            );
+
+
+        const receipt =
+            await tx.wait();
+
+
+        show({
+            result:
+                "인수인계 성공",
+
+            evidence_id:
+                evidenceId,
+
+            new_custodian:
+                newCustodian,
+
+            transaction_hash:
+                tx.hash,
+
+            block_number:
+                receipt.blockNumber
+        });
+
+    }
+    catch (error) {
+
+        console.error(error);
+
+        show(
+            `인수인계 실패:\n${error.message}`
+        );
+    }
+}
+
+
+/*
+ * 인수인계 이력
+ */
+async function getHistory() {
+
+    try {
+
+        const id =
+            document
+                .getElementById(
+                    "queryId"
+                )
+                .value
+                .trim();
+
+
+        if (!id) {
+            throw new Error(
+                "Evidence ID를 입력하세요."
+            );
+        }
+
+
+        const data =
+            await api(
+                `${API_URL}/blockchain/evidence/${encodeURIComponent(id)}/history`
+            );
+
+
+        show(data);
+
+    }
+    catch (error) {
+
+        show(
+            `이력 조회 실패:\n${error.message}`
+        );
+    }
+}
+
+
+/*
+ * 파일 무결성 검증
+ */
+async function verifyEvidence() {
+
+    try {
+
+        const id =
+            document
+                .getElementById(
+                    "verifyId"
+                )
+                .value
+                .trim();
+
+
+        const file =
+            document
+                .getElementById(
+                    "verifyFile"
+                )
+                .files[0];
+
+
+        if (!id) {
+            throw new Error(
+                "Evidence ID를 입력하세요."
+            );
+        }
+
+
+        if (!file) {
+            throw new Error(
+                "검증할 파일을 선택하세요."
+            );
+        }
+
 
         const formData =
             new FormData();
@@ -157,9 +615,9 @@ async function registerEvidence() {
         );
 
 
-        const uploadResponse =
-            await fetch(
-                `${API_URL}/evidence/upload`,
+        const data =
+            await api(
+                `${API_URL}/evidence/verify/${encodeURIComponent(id)}`,
                 {
                     method: "POST",
                     body: formData
@@ -167,111 +625,125 @@ async function registerEvidence() {
             );
 
 
-        const uploadResult =
-            await uploadResponse.json();
+        if (data.match) {
 
+            show({
+                result:
+                    "무결성 정상",
 
-        if (!uploadResponse.ok) {
-            throw new Error(
-                uploadResult.detail
-                || "파일 업로드 실패"
-            );
+                evidence_id:
+                    id,
+
+                blockchain_hash:
+                    data.blockchain_hash,
+
+                current_hash:
+                    data.current_hash,
+
+                match:
+                    true
+            });
+
         }
+        else {
 
+            show({
+                result:
+                    "파일 변조 감지",
 
-        const fileHash =
-            uploadResult.sha256;
+                evidence_id:
+                    id,
 
+                blockchain_hash:
+                    data.blockchain_hash,
 
-        result.textContent =
-            `2. SHA-256 계산 완료\n${fileHash}`;
+                current_hash:
+                    data.current_hash,
 
-
-        /*
-         * 2단계
-         * Smart Contract 주소 가져오기
-         */
-
-        const configResponse =
-            await fetch(
-                `${API_URL}/blockchain/config`
-            );
-
-
-        const config =
-            await configResponse.json();
-
-
-        if (!configResponse.ok) {
-            throw new Error(
-                "Contract 정보를 가져올 수 없습니다."
-            );
+                match:
+                    false
+            });
         }
-
-
-        /*
-         * 3단계
-         * Smart Contract 객체 생성
-         */
-
-        const contract =
-            new Contract(
-                config.contract_address,
-                CONTRACT_ABI,
-                signer
-            );
-
-
-        result.textContent =
-            `3. MetaMask 서명을 기다리는 중...\n\nSHA-256: ${fileHash}`;
-
-
-        /*
-         * 4단계
-         * 블록체인 Transaction 발생
-         */
-
-        const tx =
-            await contract.registerEvidence(
-                evidenceId,
-                fileHash
-            );
-
-
-        result.textContent =
-            `4. Transaction 전송 완료\n\nTX Hash:\n${tx.hash}`;
-
-
-        /*
-         * 블록에 포함될 때까지 기다림
-         */
-
-        const receipt =
-            await tx.wait();
-
-
-        result.textContent =
-            `증거 등록 성공
-
-Evidence ID:
-${evidenceId}
-
-SHA-256:
-${fileHash}
-
-Transaction Hash:
-${tx.hash}
-
-Block Number:
-${receipt.blockNumber}`;
-
-
-    } catch (error) {
-
-        console.error(error);
-
-        result.textContent =
-            `오류: ${error.message}`;
 
     }
+    catch (error) {
+
+        show(
+            `검증 실패:\n${error.message}`
+        );
+    }
+}
+
+
+document
+    .getElementById(
+        "connectWallet"
+    )
+    .addEventListener(
+        "click",
+        connectWallet
+    );
+
+
+document
+    .getElementById(
+        "registerButton"
+    )
+    .addEventListener(
+        "click",
+        registerEvidence
+    );
+
+
+document
+    .getElementById(
+        "queryButton"
+    )
+    .addEventListener(
+        "click",
+        queryEvidence
+    );
+
+
+document
+    .getElementById(
+        "transferButton"
+    )
+    .addEventListener(
+        "click",
+        transferEvidence
+    );
+
+
+document
+    .getElementById(
+        "historyButton"
+    )
+    .addEventListener(
+        "click",
+        getHistory
+    );
+
+
+document
+    .getElementById(
+        "verifyButton"
+    )
+    .addEventListener(
+        "click",
+        verifyEvidence
+    );
+
+
+if (window.ethereum) {
+
+    window.ethereum.on(
+        "accountsChanged",
+        () => location.reload()
+    );
+
+    window.ethereum.on(
+        "chainChanged",
+        () => location.reload()
+    );
 }

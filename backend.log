@@ -1,0 +1,32 @@
+INFO:     Will watch for changes in these directories: ['/Users/yja/Documents/BlockChain/Digital_Forensics/backend']
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [63825] using StatReload
+INFO:     Started server process [63830]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:51771 - "OPTIONS /dev/fund HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51771 - "POST /dev/fund HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51771 - "POST /dev/fund HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51771 - "POST /dev/fund HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51772 - "POST /evidence/upload HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51772 - "GET /blockchain/config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51782 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51782 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51785 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51788 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51788 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51788 - "POST /evidence/upload HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:51788 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51788 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51788 - "POST /evidence/upload HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:51788 - "GET /blockchain/evidence/E001/history HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51788 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51807 - "POST /evidence/verify/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51810 - "POST /evidence/verify/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51881 - "POST /evidence/verify/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51898 - "GET /blockchain/evidence/E001/history HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51898 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51954 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52014 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52014 - "GET /blockchain/evidence/E001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52045 - "POST /evidence/verify/E001 HTTP/1.1" 200 OK
