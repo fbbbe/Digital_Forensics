@@ -1,0 +1,3 @@
+# Runtime evidence index and newly uploaded originals
+/backend/storage/workspace.sqlite3*
+/backend/storage/evidence_blobs/
